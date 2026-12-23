@@ -17,3 +17,9 @@ A conta do servidor precisa de acesso ao Firebase Authentication para verificar 
 5. Execute pnpm dev e abra http://localhost:3000. Confira login com o e-mail liberado, Sair, recusa de outro e-mail e remoção de acesso ao recarregar. Use HTTPS em produção. Preserve o host e o protocolo originais no proxy para validar a origem das requisições. A sessão dura até oito horas.
 
 A rota /previa existe apenas em desenvolvimento, com exemplos locais e sem consulta ao Firebase. Para executar dashboard.spec.ts use pnpm dev -H 127.0.0.1 -p 3042 e pnpm exec playwright test dashboard.spec.ts.
+
+## Configuração da chave web
+
+Em um novo clone, copie `.env.example` para `.env.local` e preencha `NEXT_PUBLIC_FIREBASE_API_KEY` com a chave do aplicativo web em Configurações do projeto → Seus aplicativos. Reinicie o servidor. Em hospedagem, defina a variável antes do build e gere uma nova versão quando ela mudar.
+
+Essa variável chega ao navegador. Use apenas a chave pública do cliente Firebase. Nunca coloque credenciais administrativas em variáveis NEXT_PUBLIC_*. Revise as restrições de API no Google Cloud e preserve os serviços necessários ao app publicado. Teste uma chave substituta antes de revogar qualquer chave compartilhada.

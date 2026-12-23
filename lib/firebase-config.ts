@@ -1,6 +1,6 @@
 // Initialize Firebase
 export const firebaseConfig = {
-  apiKey: "AIzaSyAe16aF4euwxI8_ZoM35BwwlsLEQK8BPrA",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: "p4-fit.firebaseapp.com",
   databaseURL: "https://p4-fit-default-rtdb.firebaseio.com",
   projectId: "p4-fit",

@@ -15,6 +15,12 @@ export function Login() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function login() {
+    if (!firebaseConfig.apiKey) {
+      setMessage(
+        "Login indisponível. Configure NEXT_PUBLIC_FIREBASE_API_KEY e reinicie a dashboard.",
+      );
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {

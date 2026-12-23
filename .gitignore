@@ -4,3 +4,11 @@ node_modules/
 *.tsbuildinfo
 next-env.d.ts
 test-results/
+!.env.example
+client_secret*.json
+*firebase-adminsdk*.json
+application_default_credentials.json
+service-account*.json
+serviceAccount*.json
+*.pem
+*.key
