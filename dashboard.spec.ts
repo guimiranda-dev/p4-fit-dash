@@ -14,7 +14,7 @@ for (const width of [1440, 390]) {
     ).toBe(width);
     await page.getByRole("combobox").selectOption("30");
     await page.getByText("156").waitFor();
-    await page.getByText("Ver classificação").click();
+    await page.getByText("Ver competições").click();
     await expect(page.locator("h1")).toHaveText("Performance Week");
     if (width < 1100) await page.getByLabel("Menu", { exact: true }).click();
     await page.getByText("Ranking de testes", { exact: true }).click();
@@ -137,3 +137,102 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("searchbox")).toHaveValue("marina");
   });
 }
+for (const width of [1440, 390])
+  test("Competições " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 910 });
+    await page.goto("http://127.0.0.1:3042/previa#performance-week");
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await button("Em andamento").click();
+    await page.getByText("Desafio de dezembro").click();
+    await expect(button("Excluir")).toHaveCount(0);
+    await button("Fechar").click();
+    await button("Todas").click();
+    await page.screenshot({
+      path: "/tmp/editions-" + width + ".png",
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await button("Nova competição").click();
+    await page.getByLabel("Nome da competição").fill("Teste de edição");
+    await page.getByLabel("Data de início").fill("2027-02-01");
+    await page.getByLabel("Data de fim").fill("2027-02-01");
+    await button("Criar rascunho").click();
+    await expect(page.getByText(/posterior à inicial/)).toBeVisible();
+    await page.getByLabel("Data de fim").fill("2027-02-07");
+    await expect(page.getByText(/35 pontos/)).toBeVisible();
+    await button("Criar rascunho").click();
+    await page.getByText("Teste de edição").click();
+    await page.getByLabel("Nome da competição").fill("Fevereiro");
+    await button("Salvar alterações").click();
+    await page.getByRole("searchbox").fill("fevereiro");
+    await page.getByText("Fevereiro", { exact: true }).click();
+    await button("Excluir").click();
+    await button("Cancelar").click();
+    await button("Excluir").click();
+    await button("Confirmar exclusão").click();
+    await expect(page.getByText("Rascunho excluído.")).toBeVisible();
+  });
+test("Publicação e encerramento", async ({ page }) => {
+  await page.goto("http://127.0.0.1:3042/previa#performance-week");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.getByText("Performance Week de janeiro").click();
+  await expect(button("Publicar e iniciar")).toBeDisabled();
+  await button("Fechar").click();
+  await page.getByText("Desafio de dezembro").click();
+  await button("Encerrar competição").click();
+  await button("Confirmar encerramento").click();
+  await page.getByText("Desafio de dezembro").click();
+  await expect(button("Encerrar competição")).toHaveCount(0);
+  await button("Fechar").click();
+  await button("Nova competição").click();
+  await page.getByLabel("Nome da competição").fill("Semana de teste");
+  await page.getByLabel("Data de início").fill("2025-01-01");
+  await page.getByLabel("Data de fim").fill("2035-01-01");
+  await button("Criar rascunho").click();
+  await page.getByText("Semana de teste").click();
+  await button("Publicar e iniciar").click();
+  await button("Cancelar").click();
+  await button("Publicar e iniciar").click();
+  await button("Confirmar publicação").click();
+  await page.getByText("Semana de teste").click();
+  await expect(button("Excluir")).toHaveCount(0);
+  await button("Encerrar competição").click();
+  await button("Confirmar encerramento").click();
+  await expect(page.getByText("Competição encerrada.")).toBeVisible();
+});
+for (const width of [1440, 390])
+  test("Ranking e calendário " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 950 });
+    await page.goto("http://127.0.0.1:3042/previa#performance-week");
+    await page.getByText("Ver ranking").click();
+    await page
+      .getByRole("searchbox", { name: "Buscar participante" })
+      .fill("Pedro");
+    await page.getByRole("button", { name: /Pedro Nunes/ }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(10);
+    await expect(page.locator("tbody tr").first()).toContainText("0/5");
+    await page.getByRole("searchbox", { name: "Buscar participante" }).fill("");
+    await page.getByRole("button", { name: /Marina Costa/ }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(10);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.screenshot({
+      path: "/tmp/board-" + width + ".png",
+      fullPage: true,
+    });
+    await page.getByText("← Todas as competições").click();
+    await page.getByText("Resultado final").click();
+    await expect(page.getByText("Classificação final")).toBeVisible();
+    await page.goto("http://127.0.0.1:3042/previa#alunos/demo-0");
+    await page
+      .locator("section")
+      .getByRole("button", { name: "Performance Week" })
+      .click();
+    await page.locator("summary").first().click();
+    await expect(page.getByText("Ver classificação").first()).toBeVisible();
+  });

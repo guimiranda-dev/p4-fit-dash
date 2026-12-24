@@ -1,4 +1,5 @@
 "use client";
+import { WeekHistory } from "./week-board";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
@@ -314,13 +315,14 @@ export default function StudentProfile({
           </button>
         ))}
       </div>
-      {tab >= 3 ? (
+      {tab === 3 ? (
+        <WeekHistory uid={student.uid} preview={preview} />
+      ) : tab === 4 ? (
         <article>
-          <h2>{labels[tab]}</h2>
+          <h2>Bioimpedância</h2>
           <p>
-            {tab === 3
-              ? "Participações e pontuações estarão disponíveis após a integração das competições."
-              : "Histórico e comparativos estarão disponíveis após a integração dos exames."}
+            Histórico e comparativos estarão disponíveis após a integração dos
+            exames.
           </p>
         </article>
       ) : query.isPending ? (

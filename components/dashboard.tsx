@@ -1,4 +1,5 @@
 "use client";
+import Editions from "./editions";
 import { StudentAvatar } from "./ui/student-avatar";
 import DirectoryView from "./directory";
 import { useState, useEffect } from "react";
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Activity from "@/components/activity";
-import { students, records, results, points, reps } from "@/lib/demo";
+import { students, records, results, reps } from "@/lib/demo";
 
 const pages = [
   "Visão geral",
@@ -38,47 +39,7 @@ function Name({ index }: { index: number }) {
     </span>
   );
 }
-function Competition({ full = false }: { full?: boolean }) {
-  return (
-    <article>
-      <div className="row">
-        <h2>Performance Week</h2>
-        <Flag size={20} className="text-primary" />
-      </div>
-      <p className="flex items-center gap-2">
-        <i />
-        Em andamento · 14 a 28 dez
-      </p>
-      <div className="my-4 flex gap-1" aria-label="Dia 10 de 15">
-        {Array.from({ length: 15 }, (_, i) => (
-          <span
-            key={i}
-            className={
-              "h-1.5 flex-1 -skew-x-12 " +
-              (i < 10 ? "bg-primary" : "bg-gray-600")
-            }
-          />
-        ))}
-      </div>
-      {students.slice(0, full ? 8 : 3).map((s, i) => (
-        <div key={s} className="row py-2">
-          <span className="flex gap-3 items-center">
-            <b className="text-primary">{i + 1}º</b>
-            <Name index={i} />
-          </span>
-          <b>{points[i]} pts</b>
-        </div>
-      ))}
-      {!full && (
-        <Button asChild className="mt-4">
-          <a href="#performance-week">
-            Ver classificação <ArrowRight size={16} />
-          </a>
-        </Button>
-      )}
-    </article>
-  );
-}
+import { WeekSummary } from "./week-board";
 function Recent({ directory = false }: { directory?: boolean }) {
   return (
     <article>
@@ -129,7 +90,7 @@ function Recent({ directory = false }: { directory?: boolean }) {
     </article>
   );
 }
-function Overview() {
+function Overview({ preview }: { preview: boolean }) {
   const [days, setDays] = useState(7);
   const total = reps.slice(-days).reduce((a, b) => a + b);
   const metrics = [
@@ -178,7 +139,7 @@ function Overview() {
       </div>
       <div className="panels">
         <Activity days={days} />
-        <Competition />
+        <WeekSummary preview={preview} />
       </div>
       <Recent />
     </>
@@ -285,18 +246,24 @@ export default function Dashboard({
             </button>
             Painel administrativo
           </div>
-          <small>{page === 1 && email ? "Firebase" : "Dados simulados"}</small>
+          <small>
+            {(page === 1 || page === 2) && email
+              ? "Firebase"
+              : email && page === 0
+                ? "Indicadores simulados"
+                : "Dados simulados"}
+          </small>
         </header>
         <section>
           {page === 0 ? (
-            <Overview />
+            <Overview preview={!email} />
           ) : (
             <>
               <h1>{page === 1 && uid ? "Ficha do aluno" : pages[page]}</h1>
               {page === 1 ? (
                 <DirectoryView uid={uid} preview={!email} />
               ) : page === 2 ? (
-                <Competition full />
+                <Editions id={uid} preview={!email} />
               ) : (
                 <Ranking tests={tests} />
               )}

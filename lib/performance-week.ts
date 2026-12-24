@@ -10,7 +10,12 @@ type Goal = (typeof goals)[number];
 type Day = Partial<Record<Goal, boolean>>;
 type Participant = { days: Record<string, Day> };
 type Action = { by: string; at: number };
-type Settings = { name: string; start: string; end: string; zone: string };
+export type Settings = {
+  name: string;
+  start: string;
+  end: string;
+  zone: string;
+};
 export type Edition = Settings & {
   id: string;
   created: Action;
@@ -34,7 +39,7 @@ function isDay(day: string) {
     date.toISOString().slice(0, 10) === day
   );
 }
-function localDay(zone: string, at: number) {
+export function localDay(zone: string, at: number) {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: zone,
     year: "numeric",
@@ -42,10 +47,23 @@ function localDay(zone: string, at: number) {
     day: "2-digit",
   }).format(at);
 }
-function settings({ name, start, end, zone }: Settings) {
-  check(name.trim(), "Informe o nome da edição.");
-  check(isDay(start) && isDay(end) && start < end, "Período inválido.");
-  check(zone && zone.trim() === zone, "Informe o fuso horário.");
+export function settings({ name, start, end, zone }: Settings) {
+  check(
+    typeof name === "string" && name.trim() && name.length <= 100,
+    "Informe o nome da edição.",
+  );
+  check(
+    typeof start === "string" &&
+      typeof end === "string" &&
+      isDay(start) &&
+      isDay(end) &&
+      start < end,
+    "Período inválido.",
+  );
+  check(
+    typeof zone === "string" && zone && zone.trim() === zone,
+    "Informe o fuso horário.",
+  );
   localDay(zone, 0);
   return { name: name.trim(), start, end, zone };
 }
@@ -174,5 +192,64 @@ export function ranking(e: Edition) {
   return rows.map((row, i) => {
     if (i === 0 || row.points !== rows[i - 1].points) position = i + 1;
     return { ...row, position };
+  });
+}
+
+export type Member = {
+  uid: string;
+  name: string;
+  email: string;
+  photoURL: string | null;
+  created: number;
+};
+export type Summary = Omit<Edition, "participants"> & { version: number };
+export type Score = ReturnType<typeof ranking>[number] &
+  Participant &
+  Pick<Member, "name" | "email" | "photoURL">;
+export function period(e: Summary, now: number) {
+  const first = e.started ? localDay(e.zone, e.started.at) : e.start;
+  const last = [e.end, localDay(e.zone, e.ended?.at ?? now)].sort()[0];
+  return {
+    first,
+    last,
+    count: Math.max(0, 1 + (Date.parse(last) - Date.parse(first)) / 86400000),
+  };
+}
+export function scores(
+  e: Summary,
+  now: number,
+  initial: string[],
+  members: Member[],
+  progress: Map<string, Participant>,
+): Score[] {
+  const { first, last } = period(e, now);
+  const people = new Map(members.map((m) => [m.uid, m]));
+  const ids = new Set([
+    ...initial,
+    ...members
+      .filter((m) => localDay(e.zone, m.created) <= last)
+      .map((m) => m.uid),
+    ...progress.keys(),
+  ]);
+  const participants: Edition["participants"] = Object.create(null);
+  for (const uid of ids) {
+    const days: Participant["days"] = {};
+    for (const [day, flags] of Object.entries(progress.get(uid)?.days ?? {})) {
+      if (!isDay(day) || day < first || day > last || !flags) continue;
+      days[day] = Object.fromEntries(
+        goals.filter((g) => flags[g] === true).map((g) => [g, true]),
+      );
+    }
+    participants[uid] = { days };
+  }
+  return ranking({ ...e, participants }).map((row) => {
+    const m = people.get(row.uid);
+    return {
+      ...row,
+      days: participants[row.uid].days,
+      name: m?.name || "",
+      email: m?.email || "",
+      photoURL: m?.photoURL ?? null,
+    };
   });
 }

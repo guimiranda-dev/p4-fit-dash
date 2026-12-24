@@ -264,3 +264,9 @@ th:last-child {
     font-size: 13px;
   }
 }
+@media (max-width: 639px) {
+  .habits :is(th, td) {
+    padding: 10px 2px;
+    font-size: 12px;
+  }
+}

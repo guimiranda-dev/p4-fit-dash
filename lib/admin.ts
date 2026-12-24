@@ -83,13 +83,50 @@ export async function studentHistory(uid: string) {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) return null;
   const user = await getAuth(admin()).getUser(uid);
   if (!user.email || !user.metadata.lastSignInTime) return null;
-  const legacy = user.email.replaceAll(".", "-");
   async function read(kind: string) {
-    const base = getDatabase(admin()).ref("p4-fit/" + kind);
-    const snapshot = await base.child(uid).get();
-    if (snapshot.exists() || /[#$\[\]\/]/.test(legacy)) return snapshot.val();
-    return (await base.child(legacy).get()).val();
+    return (
+      await getDatabase(admin())
+        .ref("p4-fit/" + kind)
+        .child(uid)
+        .get()
+    ).val();
   }
   const [h, c] = await Promise.all([read("hypertrophy"), read("conditioning")]);
   return history(h, c);
+}
+
+export function editionsCollection() {
+  return getFirestore(admin()).collection("performanceWeekEditions");
+}
+
+export async function registeredMembers() {
+  const auth = getAuth(admin());
+  const members = [];
+  let token: string | undefined;
+  do {
+    const batch = await auth.listUsers(1000, token);
+    for (const u of batch.users)
+      if (u.metadata.lastSignInTime)
+        members.push({
+          uid: u.uid,
+          name: u.displayName?.trim() || "",
+          email: u.email || "",
+          photoURL: u.photoURL || null,
+          created: Date.parse(u.metadata.creationTime),
+        });
+    token = batch.pageToken;
+  } while (token);
+  return members;
+}
+
+export async function verifyMobileToken(token: string) {
+  const claims = await getAuth(admin()).verifyIdToken(token, true);
+  return ["google.com", "apple.com"].includes(claims.firebase.sign_in_provider);
+}
+
+export async function legacyProgress(): Promise<Record<string, unknown>> {
+  const snapshot = await getDatabase(admin())
+    .ref("p4-fit/performance-week")
+    .get();
+  return snapshot.val() ?? {};
 }
