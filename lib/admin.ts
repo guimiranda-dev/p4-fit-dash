@@ -1,5 +1,10 @@
 import "server-only";
-import { getApps, initializeApp, applicationDefault } from "firebase-admin/app";
+import {
+  getApps,
+  initializeApp,
+  applicationDefault,
+  cert,
+} from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getDatabase } from "firebase-admin/database";
@@ -10,10 +15,24 @@ export const cookieName = "p4_session";
 export const ttl = 8 * 3600;
 function admin() {
   const { projectId, databaseURL } = firebaseConfig;
-  return (
-    getApps()[0] ??
-    initializeApp({ credential: applicationDefault(), projectId, databaseURL })
-  );
+  const existing = getApps()[0];
+  if (existing) return existing;
+  const json = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT;
+  const credential = json
+    ? serviceCredential(json, projectId)
+    : applicationDefault();
+  return initializeApp({ credential, projectId, databaseURL });
+}
+
+function serviceCredential(json: string, projectId: string) {
+  try {
+    const account = JSON.parse(json);
+    if (account.project_id === projectId && account.type === "service_account")
+      return cert(account);
+  } catch {
+    // Never propagate JSON parse errors containing credential fragments.
+  }
+  throw new Error("Invalid Firebase Admin configuration");
 }
 export async function authorized(user: Parameters<typeof adminEmail>[0]) {
   const email = adminEmail(user);

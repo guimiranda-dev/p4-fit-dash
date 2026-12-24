@@ -236,3 +236,41 @@ for (const width of [1440, 390])
     await page.locator("summary").first().click();
     await expect(page.getByText("Ver classificação").first()).toBeVisible();
   });
+
+test("Janela do Google bloqueada e nova tentativa", async ({
+  page,
+  context,
+}) => {
+  // O teste exercita o SDK sem enviar credenciais ao Google.
+  await context.route("https://p4-fit.firebaseapp.com/**", (route) =>
+    route.fulfill({ body: "Login de teste" }),
+  );
+  await context.route("https://identitytoolkit.googleapis.com/**", (route) =>
+    route.fulfill({ json: { authorizedDomains: ["127.0.0.1"] } }),
+  );
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      gapi: {
+        iframes: {
+          Iframe: class {},
+          getContext: () => ({
+            open: async () => ({ register() {}, send() {} }),
+          }),
+        },
+      },
+    });
+    const open = window.open.bind(window);
+    window.open = () => {
+      window.open = open;
+      return null;
+    };
+  });
+  await page.goto("http://127.0.0.1:3042");
+  await page.getByRole("button", { name: "Entrar com Google" }).click();
+  await expect(page.getByText(/O navegador bloqueou/)).toBeVisible();
+  const popup = page.waitForEvent("popup", { timeout: 6000 });
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(await popup).toHaveURL(
+    /^https:\/\/p4-fit\.firebaseapp\.com\/__\/auth\/handler/,
+  );
+});

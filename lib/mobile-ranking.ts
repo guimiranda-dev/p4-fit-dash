@@ -50,8 +50,28 @@ export async function rankingResponse(
   if (!token) return fail(401);
   try {
     if (!(await verify(token))) return fail(403);
-  } catch {
-    return fail(401);
+  } catch (error) {
+    const code =
+      error instanceof Object && "code" in error ? error.code : undefined;
+    if (
+      typeof code === "string" &&
+      [
+        "auth/argument-error",
+        "auth/id-token-expired",
+        "auth/id-token-revoked",
+        "auth/invalid-id-token",
+        "auth/user-disabled",
+        "auth/user-not-found",
+      ].includes(code)
+    )
+      return fail(401);
+    console.error(
+      "Ranking: Firebase Auth verification failed",
+      typeof code === "string" && /^(app|auth)\/[a-z-]+$/.test(code)
+        ? code
+        : "unavailable",
+    );
+    return fail(503);
   }
   const id = new URL(request.url).searchParams.get("editionId");
   if (id !== null && !/^[a-zA-Z0-9]{20}$/.test(id)) return fail(400);

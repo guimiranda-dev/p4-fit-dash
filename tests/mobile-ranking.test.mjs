@@ -13,12 +13,19 @@ test("Acesso negado antes de consultar históricos", async () => {
     return [];
   };
   const verify = async (token) => {
-    if (token === "invalid") throw Error();
+    if (token === "invalid")
+      throw Object.assign(Error(), { code: "auth/argument-error" });
+    if (token === "revoked")
+      throw Object.assign(Error(), { code: "auth/id-token-revoked" });
+    if (token === "broken")
+      throw Object.assign(Error(), { code: "app/invalid-credential" });
     return token === "valid";
   };
   for (const [req, status] of [
     [request(), 401],
     [request("invalid"), 401],
+    [request("revoked"), 401],
+    [request("broken"), 503],
     [request("unsupported"), 403],
     [request("valid", "?editionId=a"), 400],
   ]) {
