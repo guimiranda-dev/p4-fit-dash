@@ -31,3 +31,4 @@ Publique o build atualizado após configurar as credenciais. Teste
 app com uma sessão Google ou Apple válida (200). Uma falha de infraestrutura
 na validação retorna 503. Confira os logs do servidor sem copiar tokens,
 credenciais ou o conteúdo dos registros de alunos.
+--
