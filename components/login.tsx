@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { getApps, initializeApp } from "firebase/app";
 import {
   type Auth,
@@ -18,20 +18,7 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [auth, setAuth] = useState<Auth | null>(null);
   const [blocked, setBlocked] = useState(false);
-  const [diagnosticEnabled, setDiagnosticEnabled] = useState(false);
-  const preparation = useRef("pending");
-  function diagnostic(event: string, details: Record<string, unknown>) {
-    if (
-      new URLSearchParams(window.location.search).get("diagnostico") !== "login"
-    )
-      return;
-    console.info("[P4 login]", event, details);
-  }
   useEffect(() => {
-    setDiagnosticEnabled(
-      new URLSearchParams(window.location.search).get("diagnostico") ===
-        "login",
-    );
     try {
       if (!firebaseConfig.apiKey) throw new Error("missing-config");
       const app = getApps()[0] ?? initializeApp(firebaseConfig);
@@ -42,61 +29,15 @@ export function Login() {
       // Initialize Firebase's popup resolver before the user clicks. Firefox
       // can otherwise discard the user gesture while the iframe loads.
       void getRedirectResult(instance)
-        .then(() => {
-          preparation.current = "ok";
-          diagnostic("preparacao", { resultado: "ok" });
-        })
-        .catch((error: unknown) => {
-          preparation.current = "erro";
-          const code = (error as { code?: unknown })?.code;
-          diagnostic("preparacao", {
-            resultado: "erro",
-            codigo:
-              typeof code === "string" && /^auth\/[a-z-]+$/.test(code)
-                ? code
-                : "desconhecido",
-          });
-        })
+        .catch(() => null)
         .finally(() => setAuth(instance));
     } catch {
       setMessage("Login indisponível. Confira a configuração do Firebase.");
     }
   }, []);
 
-  async function login(event: React.MouseEvent<HTMLButtonElement>) {
+  async function login() {
     if (!auth || busy) return;
-    const started = performance.now();
-    const isDiagnostic =
-      new URLSearchParams(window.location.search).get("diagnostico") ===
-      "login";
-    const originalOpen = window.open;
-    const trackedOpen: typeof window.open = function (...args) {
-      diagnostic("abertura", {
-        ativacao: navigator.userActivation?.isActive ?? null,
-        tempoMs: Math.round(performance.now() - started),
-        popupSolicitado:
-          typeof args[2] === "string" && args[2].includes("width="),
-      });
-      try {
-        const popup = originalOpen.apply(window, args);
-        diagnostic("abertura-resultado", { janelaCriada: popup !== null });
-        return popup;
-      } catch (error) {
-        diagnostic("abertura-resultado", {
-          janelaCriada: false,
-          excecao: error instanceof DOMException ? error.name : "desconhecida",
-        });
-        throw error;
-      }
-    };
-    if (isDiagnostic) window.open = trackedOpen;
-    diagnostic("clique", {
-      preparacao: preparation.current,
-      eventoConfiavel: event.nativeEvent.isTrusted,
-      ativacao: navigator.userActivation?.isActive ?? null,
-      foco: document.hasFocus(),
-      janelaPrincipal: window.top === window.self,
-    });
     setBlocked(false);
     setBusy(true);
     setMessage("");
@@ -126,15 +67,6 @@ export function Login() {
       }
     } catch (e) {
       const code = (e as { code?: string }).code;
-      diagnostic("falha", {
-        codigo:
-          typeof code === "string" && /^auth\/[a-z-]+$/.test(code)
-            ? code
-            : "desconhecido",
-        duracaoMs: Math.round(performance.now() - started),
-        ativacao: navigator.userActivation?.isActive ?? null,
-        foco: document.hasFocus(),
-      });
       setBlocked(code === "auth/popup-blocked");
       setMessage(
         code === "auth/popup-closed-by-user"
@@ -146,8 +78,6 @@ export function Login() {
               : "Não foi possível entrar com o Google. Tente novamente.",
       );
     } finally {
-      if (isDiagnostic && window.open === trackedOpen)
-        window.open = originalOpen;
       setBusy(false);
     }
   }
@@ -179,32 +109,6 @@ export function Login() {
           <div role="alert" className="text-primary">
             {message}
           </div>
-        )}
-        {diagnosticEnabled && (
-          <button
-            type="button"
-            className="mt-4 underline"
-            onClick={() => {
-              const active = navigator.userActivation?.isActive ?? null;
-              const popup = window.open(
-                "about:blank",
-                "p4_popup_teste",
-                "width=500,height=600,scrollbars=yes",
-              );
-              console.info("[P4 login] teste-direto", {
-                ativacao: active,
-                janelaCriada: popup !== null,
-              });
-              if (popup) popup.close();
-              setMessage(
-                popup
-                  ? "O teste direto abriu uma janela."
-                  : "O teste direto não conseguiu abrir uma janela.",
-              );
-            }}
-          >
-            Testar abertura de janela
-          </button>
         )}
       </article>
     </div>
