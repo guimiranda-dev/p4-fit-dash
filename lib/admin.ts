@@ -1,4 +1,7 @@
 import "server-only";
+import { rankTest } from "./test-ranking";
+import { mutateTestInDatabase } from "./test-store";
+import { validKey, type RankingConfig } from "./test-config";
 import {
   getApps,
   initializeApp,
@@ -61,13 +64,55 @@ export async function currentAdmin() {
     return null;
   }
 }
+export async function readTest(group: string, id: string) {
+  if (!validKey(group, id)) return null;
+  const snap = await getDatabase(admin()).ref(`exercises/${group}/${id}`).get();
+  return snap.exists() ? snap.val() : null;
+}
+export async function mutateTest(
+  ...args: Parameters<typeof mutateTestInDatabase> extends [
+    unknown,
+    ...infer Rest,
+  ]
+    ? Rest
+    : never
+) {
+  return mutateTestInDatabase(getDatabase(admin()), ...args);
+}
+export async function conditioningRanking(
+  group: string,
+  id: string,
+  rule: RankingConfig,
+  category?: string,
+  gender?: string,
+) {
+  const [snapshot, members] = await Promise.all([
+    getDatabase(admin()).ref("p4-fit/conditioning").get(),
+    listStudents(),
+  ]);
+  return rankTest(snapshot.val(), members, group, id, rule, category, gender);
+}
+
 export async function catalog() {
   const snapshot = await getDatabase(admin()).ref("exercises").get();
   return ["test", "fast-test", "power-test"].flatMap((group) =>
     Object.keys(snapshot.child(group).val() ?? {})
       .filter((id) => snapshot.child(group + "/" + id).exists())
       .sort((a, b) => Number(a) - Number(b))
-      .map((id) => ({ group, id })),
+      .map((id) => {
+        const raw = snapshot.child(group + "/" + id + "/categories").val();
+        const available =
+          raw && typeof raw === "object"
+            ? Object.values(raw).flatMap((entry) => {
+                const value = (entry as { value?: unknown })?.value;
+                return typeof value === "string" &&
+                  ["ch", "ch1", "pw", "pw1", "fit"].includes(value)
+                  ? [value]
+                  : [];
+              })
+            : [];
+        return { group, id, categories: [...new Set(available)] };
+      }),
   );
 }
 
@@ -139,8 +184,14 @@ export async function registeredMembers() {
 }
 
 export async function verifyMobileToken(token: string) {
+  return !!(await mobileIdentity(token));
+}
+
+export async function mobileIdentity(token: string) {
   const claims = await getAuth(admin()).verifyIdToken(token, true);
-  return ["google.com", "apple.com"].includes(claims.firebase.sign_in_provider);
+  return ["google.com", "apple.com"].includes(claims.firebase.sign_in_provider)
+    ? claims.uid
+    : null;
 }
 
 export async function legacyProgress(): Promise<Record<string, unknown>> {

@@ -3,6 +3,31 @@ test.use({ channel: "chrome" });
 for (const width of [1440, 390]) {
   test("Navegação " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 950 });
+    const sampleRule = {
+      enabled: true,
+      divideCategory: true,
+      divideGender: true,
+      criteria: [{ metric: "time", direction: "min" }],
+      completion: null,
+    };
+    await page.route("**/api/tests?**", (route) =>
+      route.fulfill({
+        json: {
+          description: "Teste de exemplo",
+          hasTime: true,
+          rankingConfig: sampleRule,
+        },
+      }),
+    );
+    await page.route("**/api/test-ranking?**", (route) =>
+      route.fulfill({
+        json: {
+          available: true,
+          rule: sampleRule,
+          rows: [],
+        },
+      }),
+    );
     await page.goto("http://127.0.0.1:3042/previa");
     await expect(page.locator(".recharts-area-curve")).toBeVisible();
     await page.screenshot({
@@ -19,7 +44,7 @@ for (const width of [1440, 390]) {
     if (width < 1100) await page.getByLabel("Menu", { exact: true }).click();
     await page.getByText("Ranking de testes", { exact: true }).click();
     await expect(page.locator("h1")).toHaveText("Ranking de testes");
-    await page.getByText("Power Test 1.0").click();
+    await page.getByText("P4 Sport 1.0").click();
     await page.getByRole("button", { name: "Fitness" }).click();
     await expect(
       page.getByRole("heading", { name: /Masculino|Feminino/ }),
@@ -236,3 +261,110 @@ for (const width of [1440, 390])
     await page.locator("summary").first().click();
     await expect(page.getByText("Ver classificação").first()).toBeVisible();
   });
+test("Cadastro e configuração de teste", async ({ page }) => {
+  let saved: Record<string, unknown> | undefined;
+  await page.route("**/api/tests", async (route) => {
+    if (route.request().method() === "POST") {
+      saved = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({
+      json: [{ group: "test", id: "9", categories: [] }],
+    });
+  });
+  await page.goto("http://127.0.0.1:3042/previa");
+  await page.getByText("Ranking de testes", { exact: true }).click();
+  await page.getByRole("button", { name: "Novo teste" }).click();
+  await page.getByLabel("Número do teste").fill("9");
+  await page.getByLabel("Descrição").fill("Teste de exercício");
+  await page.getByLabel("Repetições", { exact: true }).check();
+  await page.getByLabel("Habilitar ranking para este teste").check();
+  await page.getByRole("button", { name: "Adicionar critério" }).click();
+  await page.getByLabel("Usar condição de conclusão").check();
+  await page.getByLabel("Meta de conclusão").fill("100");
+  await page.getByLabel("Incluir quem não concluiu").check();
+  await page.getByRole("button", { name: "Adicionar critério" }).last().click();
+  await page.getByRole("button", { name: "Salvar teste" }).click();
+  await expect.poll(() => saved).toBeDefined();
+  expect(saved).toMatchObject({
+    group: "test",
+    id: "9",
+    version: null,
+    input: {
+      description: "Teste de exercício",
+      hasReps: true,
+      ranking: {
+        enabled: true,
+        criteria: [{ metric: "reps", direction: "max" }],
+        completion: {
+          metric: "reps",
+          threshold: 100,
+          includeIncomplete: true,
+          incompleteCriteria: [{ metric: "reps", direction: "max" }],
+        },
+      },
+    },
+  });
+  await expect(page.getByText("P4 Sport 9.0")).toBeVisible();
+});
+test("Editar teste preservando os dados do cadastro", async ({ page }) => {
+  const calls: unknown[] = [];
+  await page.route("**/api/tests?**", (route) =>
+    route.fulfill({
+      json: {
+        description: "Teste existente",
+        hasReps: true,
+        hasWeight: true,
+        categories: {
+          "Challenge 1": {
+            name: "Challenge 1.0",
+            value: "ch1",
+            man: 40,
+            woman: 30,
+          },
+        },
+        rankingConfig: {
+          enabled: true,
+          divideCategory: true,
+          divideGender: true,
+          criteria: [{ metric: "reps", direction: "max" }],
+        },
+        _dashVersion: 3,
+      },
+    }),
+  );
+  await page.route("**/api/test-ranking?**", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        rule: { criteria: [{ metric: "reps", direction: "max" }] },
+        rows: [],
+      },
+    }),
+  );
+  await page.route("**/api/tests", (route) => {
+    if (route.request().method() === "POST") {
+      calls.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("http://127.0.0.1:3042/previa");
+  await page.getByText("Ranking de testes", { exact: true }).click();
+  await page.getByRole("button", { name: "P4 Sport 1.0" }).click();
+  await page.getByRole("button", { name: "Editar teste e ranking" }).click();
+  await expect(page.getByLabel("Descrição")).toHaveValue("Teste existente");
+  await expect(page.getByLabel("Challenge 1.0", { exact: true })).toBeChecked();
+  await page.getByLabel("Descrição").fill("Atualizado");
+  await page.getByRole("button", { name: "Salvar teste" }).click();
+  await expect.poll(() => calls.length).toBe(1);
+  expect(calls[0]).toMatchObject({
+    group: "test",
+    id: "1",
+    version: 3,
+    input: {
+      description: "Atualizado",
+      categories: [{ key: "Challenge 1", value: "ch1", man: 40, woman: 30 }],
+    },
+  });
+});

@@ -5,7 +5,11 @@ export default function Preview() {
   return (
     <Dashboard
       tests={["test", "fast-test", "power-test"].flatMap((group) =>
-        ["1", "2"].map((id) => ({ group, id })),
+        ["1", "2"].map((id) => ({
+          group,
+          id,
+          categories: ["ch", "ch1", "pw", "pw1", "fit"],
+        })),
       )}
     />
   );
