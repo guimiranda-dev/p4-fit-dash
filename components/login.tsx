@@ -8,6 +8,7 @@ import {
   browserPopupRedirectResolver,
   GoogleAuthProvider,
   inMemoryPersistence,
+  getRedirectResult,
   signInWithPopup,
   signOut,
 } from "firebase/auth";
@@ -21,12 +22,15 @@ export function Login() {
     try {
       if (!firebaseConfig.apiKey) throw new Error("missing-config");
       const app = getApps()[0] ?? initializeApp(firebaseConfig);
-      setAuth(
-        initializeAuth(app, {
-          persistence: inMemoryPersistence,
-          popupRedirectResolver: browserPopupRedirectResolver,
-        }),
-      );
+      const instance = initializeAuth(app, {
+        persistence: inMemoryPersistence,
+        popupRedirectResolver: browserPopupRedirectResolver,
+      });
+      // Initialize Firebase's popup resolver before the user clicks. Firefox
+      // can otherwise discard the user gesture while the iframe loads.
+      void getRedirectResult(instance)
+        .catch(() => null)
+        .finally(() => setAuth(instance));
     } catch {
       setMessage("Login indisponível. Confira a configuração do Firebase.");
     }
