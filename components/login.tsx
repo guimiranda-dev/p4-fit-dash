@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getApps, initializeApp } from "firebase/app";
 import {
   type Auth,
@@ -18,6 +18,14 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [auth, setAuth] = useState<Auth | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const preparation = useRef("pending");
+  function diagnostic(event: string, details: Record<string, unknown>) {
+    if (
+      new URLSearchParams(window.location.search).get("diagnostico") !== "login"
+    )
+      return;
+    console.info("[P4 login]", event, details);
+  }
   useEffect(() => {
     try {
       if (!firebaseConfig.apiKey) throw new Error("missing-config");
@@ -29,15 +37,37 @@ export function Login() {
       // Initialize Firebase's popup resolver before the user clicks. Firefox
       // can otherwise discard the user gesture while the iframe loads.
       void getRedirectResult(instance)
-        .catch(() => null)
+        .then(() => {
+          preparation.current = "ok";
+          diagnostic("preparacao", { resultado: "ok" });
+        })
+        .catch((error: unknown) => {
+          preparation.current = "erro";
+          const code = (error as { code?: unknown })?.code;
+          diagnostic("preparacao", {
+            resultado: "erro",
+            codigo:
+              typeof code === "string" && /^auth\/[a-z-]+$/.test(code)
+                ? code
+                : "desconhecido",
+          });
+        })
         .finally(() => setAuth(instance));
     } catch {
       setMessage("Login indisponível. Confira a configuração do Firebase.");
     }
   }, []);
 
-  async function login() {
+  async function login(event: React.MouseEvent<HTMLButtonElement>) {
     if (!auth || busy) return;
+    const started = performance.now();
+    diagnostic("clique", {
+      preparacao: preparation.current,
+      eventoConfiavel: event.nativeEvent.isTrusted,
+      ativacao: navigator.userActivation?.isActive ?? null,
+      foco: document.hasFocus(),
+      janelaPrincipal: window.top === window.self,
+    });
     setBlocked(false);
     setBusy(true);
     setMessage("");
@@ -67,6 +97,15 @@ export function Login() {
       }
     } catch (e) {
       const code = (e as { code?: string }).code;
+      diagnostic("falha", {
+        codigo:
+          typeof code === "string" && /^auth\/[a-z-]+$/.test(code)
+            ? code
+            : "desconhecido",
+        duracaoMs: Math.round(performance.now() - started),
+        ativacao: navigator.userActivation?.isActive ?? null,
+        foco: document.hasFocus(),
+      });
       setBlocked(code === "auth/popup-blocked");
       setMessage(
         code === "auth/popup-closed-by-user"
