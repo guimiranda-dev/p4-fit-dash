@@ -61,6 +61,30 @@ export function Login() {
   async function login(event: React.MouseEvent<HTMLButtonElement>) {
     if (!auth || busy) return;
     const started = performance.now();
+    const isDiagnostic =
+      new URLSearchParams(window.location.search).get("diagnostico") ===
+      "login";
+    const originalOpen = window.open;
+    const trackedOpen: typeof window.open = function (...args) {
+      diagnostic("abertura", {
+        ativacao: navigator.userActivation?.isActive ?? null,
+        tempoMs: Math.round(performance.now() - started),
+        popupSolicitado:
+          typeof args[2] === "string" && args[2].includes("width="),
+      });
+      try {
+        const popup = originalOpen.apply(window, args);
+        diagnostic("abertura-resultado", { janelaCriada: popup !== null });
+        return popup;
+      } catch (error) {
+        diagnostic("abertura-resultado", {
+          janelaCriada: false,
+          excecao: error instanceof DOMException ? error.name : "desconhecida",
+        });
+        throw error;
+      }
+    };
+    if (isDiagnostic) window.open = trackedOpen;
     diagnostic("clique", {
       preparacao: preparation.current,
       eventoConfiavel: event.nativeEvent.isTrusted,
@@ -117,6 +141,8 @@ export function Login() {
               : "Não foi possível entrar com o Google. Tente novamente.",
       );
     } finally {
+      if (isDiagnostic && window.open === trackedOpen)
+        window.open = originalOpen;
       setBusy(false);
     }
   }
