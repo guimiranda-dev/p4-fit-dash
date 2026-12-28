@@ -18,6 +18,7 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [auth, setAuth] = useState<Auth | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [diagnosticEnabled, setDiagnosticEnabled] = useState(false);
   const preparation = useRef("pending");
   function diagnostic(event: string, details: Record<string, unknown>) {
     if (
@@ -27,6 +28,10 @@ export function Login() {
     console.info("[P4 login]", event, details);
   }
   useEffect(() => {
+    setDiagnosticEnabled(
+      new URLSearchParams(window.location.search).get("diagnostico") ===
+        "login",
+    );
     try {
       if (!firebaseConfig.apiKey) throw new Error("missing-config");
       const app = getApps()[0] ?? initializeApp(firebaseConfig);
@@ -174,6 +179,32 @@ export function Login() {
           <div role="alert" className="text-primary">
             {message}
           </div>
+        )}
+        {diagnosticEnabled && (
+          <button
+            type="button"
+            className="mt-4 underline"
+            onClick={() => {
+              const active = navigator.userActivation?.isActive ?? null;
+              const popup = window.open(
+                "about:blank",
+                "p4_popup_teste",
+                "width=500,height=600,scrollbars=yes",
+              );
+              console.info("[P4 login] teste-direto", {
+                ativacao: active,
+                janelaCriada: popup !== null,
+              });
+              if (popup) popup.close();
+              setMessage(
+                popup
+                  ? "O teste direto abriu uma janela."
+                  : "O teste direto não conseguiu abrir uma janela.",
+              );
+            }}
+          >
+            Testar abertura de janela
+          </button>
         )}
       </article>
     </div>
